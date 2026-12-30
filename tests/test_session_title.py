@@ -32,7 +32,11 @@ class CleanGeneratedTitleTest(unittest.TestCase):
         self.assertEqual(clean_generated_title('"修复页面宽度问题"'), "修复页面宽度问题")
 
     def test_limits_length(self) -> None:
-        self.assertLessEqual(len(clean_generated_title("一" * 50)), 20)
+        self.assertLessEqual(len(clean_generated_title("一" * 60)), 30)
+
+    def test_keeps_meaningful_longer_title(self) -> None:
+        title = "修好电视遥控器返回键失灵和页面右边被面板挡住的问题"
+        self.assertEqual(clean_generated_title(title), title)
 
     def test_empty_returns_empty(self) -> None:
         self.assertEqual(clean_generated_title("  \n "), "")

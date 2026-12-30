@@ -66,6 +66,7 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--all", action="store_true", help="扫描全部会话")
+    parser.add_argument("--overwrite", action="store_true", help="覆盖已有标题（重新生成）")
     args = parser.parse_args()
 
     model = default_model()
@@ -92,7 +93,7 @@ def main() -> int:
             material = extract_title_material(first.get("run_input"), first.get("content"))
             if not material:
                 continue
-            if not should_rename(name, material, first.get("run_input")):
+            if not args.overwrite and not should_rename(name, material, first.get("run_input")):
                 continue
             scanned += 1
             title = generate_session_title(model, material)
