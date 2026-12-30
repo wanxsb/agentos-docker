@@ -13,9 +13,9 @@ from app.session_title import (
 
 class ExtractTitleMaterialTest(unittest.TestCase):
     def test_combines_input_and_reply(self) -> None:
-        material = extract_title_material("Operate only on Goal 4c22", "例行巡检：共 7 个任务")
-        self.assertIn("Operate only on Goal", material)
-        self.assertIn("例行巡检", material)
+        material = extract_title_material("请帮我整理一下项目计划", "好的：共 7 个任务")
+        self.assertIn("请帮我整理一下项目计划", material)
+        self.assertIn("共 7 个任务", material)
 
     def test_truncates_long_material(self) -> None:
         material = extract_title_material("x" * 5000, "y" * 5000)
@@ -35,7 +35,7 @@ class CleanGeneratedTitleTest(unittest.TestCase):
         self.assertLessEqual(len(clean_generated_title("一" * 60)), 30)
 
     def test_keeps_meaningful_longer_title(self) -> None:
-        title = "修好电视遥控器返回键失灵和页面右边被面板挡住的问题"
+        title = "修复页面右侧被面板挡住和按钮返回不灵的问题"
         self.assertEqual(clean_generated_title(title), title)
 
     def test_empty_returns_empty(self) -> None:
@@ -60,8 +60,8 @@ class TitleHookTest(unittest.TestCase):
         hook = make_title_hook(lambda: fake_model)
         session = SimpleNamespace(session_data=None)
         run_output = SimpleNamespace(
-            input=SimpleNamespace(input_content_string=lambda: "Operate only on Goal 4c22"),
-            content="例行巡检：共 7 个任务",
+            input=SimpleNamespace(input_content_string=lambda: "请帮我整理一下项目计划"),
+            content="好的：共 7 个任务",
         )
         hook(run_output=run_output, session=session)
         self.assertEqual(session.session_data["session_name"], "检查任务并签收")
