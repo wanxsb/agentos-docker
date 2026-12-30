@@ -17,7 +17,9 @@ from app.auth import authorization, user_directory
 from app.company import goals
 from app.interfaces import attach_interfaces, get_slack_tools
 from app.registry import get_github_tools, get_web_tools, registry, shared_knowledge, shared_learning, shared_notes
+from app.session_title import make_title_hook
 from app.settings import super_agent_model
+from agents.designer import designer
 from db import get_postgres_db
 
 runtime_env = getenv("RUNTIME_ENV", "prd")
@@ -28,6 +30,7 @@ db = get_postgres_db()
 agents: list[Any] = [
     # create_claude_agent(),
     # create_codex_agent(),
+    designer,
 ]
 
 agent_os = AgentOS(
@@ -41,7 +44,8 @@ agent_os = AgentOS(
     mcp=True,
     tracing=True,
     scheduler=True,
-    queue=QueueConfig(durable=True, db=db),
+    # 队列单次运行的超时时间：默认 3600 秒对长任务偏短，放宽到 7200 秒。
+    queue=QueueConfig(durable=True, db=db, timeout_seconds=7200),
     scheduler_base_url=agentos_url,
     config=str(agentos_root / "app" / "config.yaml"),
     # Platform access
@@ -69,7 +73,19 @@ agent_os = AgentOS(
     ),
 )
 attach_interfaces(agent_os)
+
+# 会话自动起标题：给所有可承载 hook 的组件（agent / team / workflow 内嵌 agent）挂 run 后回调。
+# hook 在 run 完成、session 持久化之前执行，只改内存里的 session_data，由 agno 随会话一起落库。
+# 复用平台已配置的模型（default_model），不需要额外 key；官方 os.agno.com 与 Control Plane 都生效。
+_title_hook = make_title_hook(super_agent_model)
+for _component in agent_os._iter_component_carriers():
+    if hasattr(_component, "post_hooks"):
+        _hooks = list(getattr(_component, "post_hooks", None) or [])
+        if not any(getattr(h, "__name__", "") == "session_title_hook" for h in _hooks):
+            _hooks.append(_title_hook)
+            _component.post_hooks = _hooks
+
 app = agent_os.get_app()
 
 if __name__ == "__main__":
-    agent_os.serve(app="app.main:app", host="127.0.0.1", port=8000, reload=False)
+    agent_os.serve(app="app.main:app", host="0.0.0.0", port=8000, reload=False)
