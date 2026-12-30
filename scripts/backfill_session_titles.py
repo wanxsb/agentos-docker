@@ -39,17 +39,26 @@ def post_json(path: str, body: dict, method: str = "POST"):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def should_rename(name: str | None, material: str) -> bool:
-    """名称是否可被自动标题替换：空名，或仍等于首条输入原文（首段）。"""
+def should_rename(name: str | None, material: str, raw_input: str | None = None) -> bool:
+    """名称是否可被自动标题替换：空名，或仍等于首条输入原文（含被截断的情况）。"""
     n = (name or "").strip()
     if not n:
         return True
-    first_input = material.replace("用户输入：", "", 1).split("\n助手回复：", 1)[0]
-    squashed = " ".join(first_input.split())
     ns = " ".join(n.split())
     if not ns:
         return True
-    return ns == squashed or (len(ns) >= 8 and squashed.startswith(ns))
+    candidates = []
+    if raw_input:
+        candidates.append(" ".join(str(raw_input).split()))
+    first_input = material.replace("用户输入：", "", 1).split("\n助手回复：", 1)[0]
+    candidates.append(" ".join(first_input.split()))
+    for c in candidates:
+        if not c:
+            continue
+        # 名称与输入任一方是另一方的前缀（截断）都算自动名
+        if ns == c or (len(ns) >= 8 and c.startswith(ns)) or (len(c) >= 8 and ns.startswith(c)):
+            return True
+    return False
 
 
 def main() -> int:
@@ -83,7 +92,7 @@ def main() -> int:
             material = extract_title_material(first.get("run_input"), first.get("content"))
             if not material:
                 continue
-            if not should_rename(name, material):
+            if not should_rename(name, material, first.get("run_input")):
                 continue
             scanned += 1
             title = generate_session_title(model, material)
