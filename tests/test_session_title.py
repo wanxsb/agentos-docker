@@ -93,3 +93,26 @@ class TitleHookTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeriveSubSessionTitleTest(unittest.TestCase):
+    def test_combines_parent_and_role(self) -> None:
+        from app.session_title import derive_sub_session_title
+
+        title = derive_sub_session_title("修复家庭电视状态页右侧安全区越界", "架构师")
+        self.assertEqual(title, "修复家庭电视状态页右侧安全区越界（架构师）")
+
+    def test_truncates_parent_to_keep_full_title_within_limit(self) -> None:
+        from app.session_title import derive_sub_session_title
+
+        parent = "安卓电视播放视频时按返回键要按两次才退出，需改成按一次就退出"
+        title = derive_sub_session_title(parent, "开发工程师-A", max_len=30)
+        self.assertLessEqual(len(title), 30)
+        self.assertTrue(title.endswith("（开发工程师-A）"))
+
+    def test_handles_empty_parts(self) -> None:
+        from app.session_title import derive_sub_session_title
+
+        self.assertEqual(derive_sub_session_title("", "架构师"), "架构师")
+        self.assertEqual(derive_sub_session_title("父标题", ""), "父标题")
+        self.assertEqual(derive_sub_session_title("", ""), "")

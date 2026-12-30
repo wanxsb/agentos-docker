@@ -79,6 +79,24 @@ def generate_session_title(model: Any, material: str) -> str:
         return ""
 
 
+def derive_sub_session_title(
+    parent_title: str | None, role_name: str | None, max_len: int = MAX_TITLE_CHARS
+) -> str:
+    """由父会话标题派生子会话标题：父标题（角色名），总长不超过 max_len。"""
+    parent = squash(parent_title or "")
+    role = squash(role_name or "")
+    if not parent:
+        return role[:max_len]
+    if not role:
+        return parent[:max_len]
+    suffix = f"（{role}）"
+    budget = max_len - len(suffix)
+    if budget <= 0:
+        return suffix[-max_len:] if len(suffix) > max_len else suffix
+    trimmed = parent[:budget].rstrip()
+    return f"{trimmed}{suffix}"
+
+
 def make_title_hook(model_factory):
     """构造 post_hook：run 结束时会话无名字则生成标题并写入 session_data。
 
