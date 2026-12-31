@@ -142,6 +142,39 @@ class TitleHookTest(unittest.TestCase):
         hook(run_output=run_output, session=session)
         self.assertEqual(session.session_data["session_name"], "自动标题")
 
+    def test_hook_does_not_read_db_when_memory_has_name(self) -> None:
+        """内存里已有名字时直接返回，不再多读一次数据库。"""
+
+        class SpyDb:
+            def get_session(self, session_id, **kwargs):  # pragma: no cover
+                raise AssertionError("内存已有名字时不应查库")
+
+        hook = make_title_hook(
+            lambda: SimpleNamespace(response=lambda messages: SimpleNamespace(content="不应调用")),
+            db=SpyDb(),
+        )
+        session = SimpleNamespace(session_id="s1", session_data={"session_name": "内存里的名字"})
+        run_output = SimpleNamespace(input=None, content="回复")
+        hook(run_output=run_output, session=session)
+        self.assertEqual(session.session_data["session_name"], "内存里的名字")
+
+    def test_hook_db_read_uses_runs_limit(self) -> None:
+        """回读只取 1 条 run，避免长会话每轮结束时全量读 runs。"""
+        seen = {}
+
+        class SpyDb:
+            def get_session(self, session_id, **kwargs):
+                seen.update(kwargs)
+                return {"session_id": session_id, "session_data": {}}
+
+        hook = make_title_hook(
+            lambda: SimpleNamespace(response=lambda messages: SimpleNamespace(content="自动标题")),
+            db=SpyDb(),
+        )
+        session = SimpleNamespace(session_id="s1", session_data=None)
+        hook(run_output=SimpleNamespace(input=None, content="回复"), session=session)
+        self.assertEqual(seen.get("runs_limit"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

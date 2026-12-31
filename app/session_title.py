@@ -179,7 +179,8 @@ def make_title_hook(model_factory, db: Any = None):
         if not session_id:
             return ""
         try:
-            stored = db.get_session(session_id)
+            # 只取 1 条 run：只需 session_name，避免长会话每轮结束全量读 runs
+            stored = db.get_session(session_id, runs_limit=1)
         except Exception as exc:  # noqa: BLE001 - 读库失败不阻断自动命名
             logger.warning("read session %s for title check failed: %s", session_id, exc)
             return ""
