@@ -86,4 +86,6 @@ registry = Registry(
     dbs=[get_postgres_db()],
     learning=[shared_learning],
     knowledge=[shared_knowledge],
+    # 允许存储型编码 agent（ClaudeAgent）在宿主机运行（用于 Family TV 自动研发团队验证）
+    allow_host_execution=True,
 )

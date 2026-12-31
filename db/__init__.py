@@ -29,6 +29,8 @@ def create_knowledge(name: str, table_name: str) -> Knowledge:
             db_url=db_url,
             table_name=table_name,
             search_type=SearchType.hybrid,
+            # 本地体验：网关不提供 embedding 模型，这里保留 OpenAIEmbedder 配置，
+            # 只有真正写入/检索知识库时才会调用它。
             embedder=OpenAIEmbedder(id="text-embedding-3-small"),
         ),
         contents_db=PostgresDb(

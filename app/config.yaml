@@ -17,3 +17,10 @@ manifest:
       - "Help me understand this repository."
       - "Find one outdated line in the README and fix it."
       - "Review the codebase. If you find something worth improving, recommend one change. If everything looks good, say so."
+
+  designer:
+    description: "共享设计专家：跨项目提供需求梳理、视觉方案、OpenDesign 设计稿与开发交付说明，遵循各项目设计规范。"
+    quick_prompts:
+      - "看看当前 OpenDesign 里打开的是什么项目"
+      - "列出所有设计项目"
+      - "读取项目设计规范，为当前页面出一版改进设计稿并写交付说明"
