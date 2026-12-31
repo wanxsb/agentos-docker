@@ -1,22 +1,22 @@
 manifest:
   superagent:
-    description: "Super Agent builds, runs and manages your agent platform."
+    description: "Super Agent：用来创建、运行和管理你的 Agent 平台。"
     quick_prompts:
-      - "What needs my attention?"
-      - "Help me set my first Goal. Ask me what I want to achieve."
-      - "Build an agent called Context. Give it a filesystem and web search. The team will share notes and messages with you. Keep track of what we're working on, what we've decided and why, and what's still open. Store all your notes in the context/ folder and organize them there as you see fit. When something changes, update the relevant note and keep a reference to where the update came from."
+      - "现在有什么需要我处理的？"
+      - "帮我定下第一个 Goal，先问我想达成什么。"
+      - "建一个叫 Context 的 Agent，给它文件系统和网页搜索。团队会和你共享笔记和消息。把我们在做的事、已做的决定和原因、以及还悬而未决的事记下来。笔记都放在 context/ 目录下，按你觉得合适的方式整理。有变化时，更新对应的笔记，并注明这次更新从哪来。"
   claude-1:
-    description: "Claude Code."
+    description: "Claude Code。"
     quick_prompts:
-      - "Help me understand this repository."
-      - "Find one outdated line in the README and fix it."
-      - "Review the codebase. If you find something worth improving, recommend one change. If everything looks good, say so."
+      - "帮我理解这个仓库。"
+      - "在 README 里找一处过时的内容并修掉。"
+      - "审查这个代码库，发现有值得改进的地方就提出一处建议；如果都挺好，就说明。"
   codex-1:
-    description: "Codex."
+    description: "Codex。"
     quick_prompts:
-      - "Help me understand this repository."
-      - "Find one outdated line in the README and fix it."
-      - "Review the codebase. If you find something worth improving, recommend one change. If everything looks good, say so."
+      - "帮我理解这个仓库。"
+      - "在 README 里找一处过时的内容并修掉。"
+      - "审查这个代码库，发现有值得改进的地方就提出一处建议；如果都挺好，就说明。"
 
   designer:
     description: "共享设计专家：跨项目提供需求梳理、视觉方案、OpenDesign 设计稿与开发交付说明，遵循各项目设计规范。"

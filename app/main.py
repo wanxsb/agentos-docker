@@ -65,9 +65,9 @@ agent_os = AgentOS(
         root=agentos_root,
         notes=shared_notes,
         learning=shared_learning,
-        # A long conversation is summarized if it's over 100,000 tokens at the start of the run.
+        # A long conversation is summarized if it's over 512,000 tokens at the start of the run.
         # A request that the model refuses as too long is summarized and sent again.
-        compaction=Compaction(compact_at_tokens=100_000, on_context_overflow=True),
+        compaction=Compaction(compact_at_tokens=512_000, on_context_overflow=True),
     ),
     # CompanyOS
     company=CompanyConfig(
