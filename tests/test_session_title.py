@@ -116,3 +116,57 @@ class DeriveSubSessionTitleTest(unittest.TestCase):
         self.assertEqual(derive_sub_session_title("", "架构师"), "架构师")
         self.assertEqual(derive_sub_session_title("父标题", ""), "父标题")
         self.assertEqual(derive_sub_session_title("", ""), "")
+
+
+class BackfillUnnamedTest(unittest.TestCase):
+    def test_backfill_unnamed_session_sets_title(self) -> None:
+        from app.session_title import backfill_unnamed_sessions
+
+        class FakeDb:
+            def __init__(self):
+                self.renamed = []
+                self.sessions = [
+                    {"session_id": "s1", "session_name": "", "session_type": "agent",
+                     "runs": [{"run_input": "帮我修一下遥控器返回键", "content": "已经修好了，测试通过"}]}
+                ]
+
+            def get_sessions(self, **kwargs):
+                return self.sessions
+
+            def rename_session(self, session_id, session_type, session_name, **kwargs):
+                self.renamed.append((session_id, session_name))
+
+        class FakeModel:
+            def response(self, messages):
+                from types import SimpleNamespace
+                return SimpleNamespace(content="修好遥控器返回键")
+
+        db = FakeDb()
+        changed = backfill_unnamed_sessions(db, lambda: FakeModel())
+        self.assertEqual(changed, 1)
+        self.assertEqual(db.renamed, [("s1", "修好遥控器返回键")])
+
+    def test_backfill_skips_named_and_handles_empty_runs(self) -> None:
+        from app.session_title import backfill_unnamed_sessions
+
+        class FakeDb:
+            def __init__(self):
+                self.renamed = []
+                self.sessions = [
+                    {"session_id": "s1", "session_name": "已有名字", "runs": [{"run_input": "x", "content": "y"}]},
+                    {"session_id": "s2", "session_name": "", "runs": []},
+                ]
+
+            def get_sessions(self, **kwargs):
+                return self.sessions
+
+            def rename_session(self, session_id, session_type, session_name, **kwargs):
+                self.renamed.append((session_id, session_name))
+
+        class FakeModel:
+            def response(self, messages):  # pragma: no cover
+                raise AssertionError("不应被调用")
+
+        db = FakeDb()
+        self.assertEqual(backfill_unnamed_sessions(db, lambda: FakeModel()), 0)
+        self.assertEqual(db.renamed, [])

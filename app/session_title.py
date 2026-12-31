@@ -97,6 +97,71 @@ def derive_sub_session_title(
     return f"{trimmed}{suffix}"
 
 
+def _get_attr(obj: Any, name: str, default: Any = None) -> Any:
+    """兼容 dict 与对象（AgentSession/TeamSession/RunOutput）两种形态取字段。"""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def _session_material_from_runs(session: Any) -> str:
+    """从 session 的 runs 取首条 run 的输入/输出作为标题素材。"""
+    runs = _get_attr(session, "runs") or []
+    if not isinstance(runs, list) or not runs:
+        return ""
+    first = runs[0]
+    run_input = _get_attr(first, "run_input")
+    if run_input is None:
+        run_input = _get_attr(first, "input")
+    content = _get_attr(first, "content")
+    return extract_title_material(run_input, content)
+
+
+def backfill_unnamed_sessions(db: Any, model_factory: Any) -> int:
+    """扫描未命名且有内容的会话，生成并写回标题；返回处理条数。
+
+    覆盖不走 post_hooks 的会话（DB 组件 / claude-agent-sdk external agent 等）。
+    """
+    changed = 0
+    try:
+        sessions = db.get_sessions(sort_by="updated_at", sort_order="desc")
+    except Exception as exc:  # noqa: BLE001 - 后台循环不应打断服务
+        logger.warning("list sessions for title backfill failed: %s", exc)
+        return 0
+    if isinstance(sessions, tuple):
+        sessions = sessions[0]
+    for session in sessions or []:
+        if session is None:
+            continue
+        session_data = _get_attr(session, "session_data") or {}
+        current_name = session_data.get("session_name") if isinstance(session_data, dict) else None
+        if not should_auto_title({"session_name": current_name}):
+            continue
+        material = _session_material_from_runs(session)
+        if not material:
+            continue
+        title = generate_session_title(model_factory(), material)
+        if not title:
+            continue
+        session_id = _get_attr(session, "session_id") or _get_attr(session, "agent_session_id")
+        session_type = _get_attr(session, "session_type")
+        if not session_type:
+            cls_name = type(session).__name__
+            session_type = "team" if "Team" in cls_name else "workflow" if "Workflow" in cls_name else "agent"
+        if not session_id:
+            continue
+        try:
+            from agno.db.base import SessionType
+
+            stype = SessionType(session_type) if isinstance(session_type, str) else session_type
+            db.rename_session(session_id=session_id, session_type=stype, session_name=title)
+            changed += 1
+            logger.info("session title backfilled: %s -> %s", session_id, title)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("rename session %s failed: %s", session_id, exc)
+    return changed
+
+
 def make_title_hook(model_factory):
     """构造 post_hook：run 结束时会话无名字则生成标题并写入 session_data。
 

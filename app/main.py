@@ -17,7 +17,10 @@ from app.auth import authorization, user_directory
 from app.company import goals
 from app.interfaces import attach_interfaces, get_slack_tools
 from app.registry import get_github_tools, get_web_tools, registry, shared_knowledge, shared_learning, shared_notes
-from app.session_title import make_title_hook
+import asyncio
+from contextlib import asynccontextmanager
+
+from app.session_title import backfill_unnamed_sessions, make_title_hook
 from app.settings import super_agent_model
 from agents.designer import designer
 from db import get_postgres_db
@@ -86,6 +89,37 @@ for _component in agent_os._iter_component_carriers():
             _component.post_hooks = _hooks
 
 app = agent_os.get_app()
+
+
+# 周期扫描未命名会话并补标题（覆盖不走 post_hooks 的 DB 组件 / external agent）。
+# AgentOS 已设置 lifespan，on_event("startup") 不会触发，所以包装 router.lifespan_context 在启动时起后台任务。
+_orig_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _session_title_lifespan(app_instance):
+    async def _loop() -> None:
+        while True:
+            try:
+                await asyncio.to_thread(backfill_unnamed_sessions, db, super_agent_model)
+            except Exception as exc:  # noqa: BLE001 - 后台循环不应打断服务
+                print(f"session title backfill loop error: {exc}")
+            await asyncio.sleep(60)
+
+    task = asyncio.create_task(_loop())
+    try:
+        async with _orig_lifespan(app_instance) as state:
+            yield state
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+app.router.lifespan_context = _session_title_lifespan
+
 
 if __name__ == "__main__":
     agent_os.serve(app="app.main:app", host="0.0.0.0", port=8000, reload=False)
