@@ -80,7 +80,7 @@ attach_interfaces(agent_os)
 # 会话自动起标题：给所有可承载 hook 的组件（agent / team / workflow 内嵌 agent）挂 run 后回调。
 # hook 在 run 完成、session 持久化之前执行，只改内存里的 session_data，由 agno 随会话一起落库。
 # 复用平台已配置的模型（default_model），不需要额外 key；官方 os.agno.com 与 Control Plane 都生效。
-_title_hook = make_title_hook(super_agent_model)
+_title_hook = make_title_hook(super_agent_model, db=db)
 for _component in agent_os._iter_component_carriers():
     if hasattr(_component, "post_hooks"):
         _hooks = list(getattr(_component, "post_hooks", None) or [])

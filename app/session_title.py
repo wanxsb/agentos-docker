@@ -162,17 +162,42 @@ def backfill_unnamed_sessions(db: Any, model_factory: Any) -> int:
     return changed
 
 
-def make_title_hook(model_factory):
+def make_title_hook(model_factory, db: Any = None):
     """构造 post_hook：run 结束时会话无名字则生成标题并写入 session_data。
 
     model_factory() 延迟取模型（复用平台配置）；session_data 会在 run 结束后被
     persist_run_in_session 一并保存，所以这里只改内存对象即可。
+
+    传入 db 时，写名前先回读数据库当前的 session_name：run 进行中用户可能已手动改名，
+    此时内存里的 session_data 仍是旧值，直接写自动标题并随会话落库会把用户名字覆盖掉。
     """
+
+    def _read_db_name(session: Any) -> str:
+        if db is None:
+            return ""
+        session_id = _get_attr(session, "session_id") or _get_attr(session, "agent_session_id")
+        if not session_id:
+            return ""
+        try:
+            stored = db.get_session(session_id)
+        except Exception as exc:  # noqa: BLE001 - 读库失败不阻断自动命名
+            logger.warning("read session %s for title check failed: %s", session_id, exc)
+            return ""
+        data = _get_attr(stored, "session_data") if stored is not None else None
+        name = data.get("session_name") if isinstance(data, dict) else None
+        return name.strip() if isinstance(name, str) else ""
 
     def session_title_hook(run_output: Any = None, session: Any = None, **_kwargs: Any) -> None:
         if session is None:
             return
         if not should_auto_title(getattr(session, "session_data", None)):
+            return
+        # 数据库里已有名字（用户手动改名）：同步回内存，避免 run 结束保存时用空名/旧值覆盖
+        db_name = _read_db_name(session)
+        if db_name:
+            if session.session_data is None:
+                session.session_data = {}
+            session.session_data["session_name"] = db_name
             return
         run_input = ""
         run_obj = getattr(run_output, "input", None)

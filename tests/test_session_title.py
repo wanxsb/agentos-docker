@@ -90,6 +90,58 @@ class TitleHookTest(unittest.TestCase):
         hook(run_output=run_output, session=session)
         self.assertIsNone(session.session_data)
 
+    def test_hook_skips_when_db_has_user_name(self) -> None:
+        """流式期间用户已改名：DB 里已有 session_name，不再自动生成，并把名字同步回内存避免被保存覆盖。"""
+        called = []
+
+        def response(messages):  # pragma: no cover - 不应被调用
+            called.append(1)
+            return SimpleNamespace(content="自动标题")
+
+        class FakeDb:
+            def get_session(self, session_id, **kwargs):
+                return {
+                    "session_id": session_id,
+                    "session_data": {"session_name": "用户流式期间改的名字"},
+                }
+
+        hook = make_title_hook(lambda: SimpleNamespace(response=response), db=FakeDb())
+        session = SimpleNamespace(session_id="s1", session_data=None)
+        run_output = SimpleNamespace(input=None, content="回复")
+        hook(run_output=run_output, session=session)
+        self.assertEqual(called, [])
+        self.assertEqual(session.session_data["session_name"], "用户流式期间改的名字")
+
+    def test_hook_generates_when_db_name_empty(self) -> None:
+        fake_model = SimpleNamespace(
+            response=lambda messages: SimpleNamespace(content="自动标题")
+        )
+
+        class FakeDb:
+            def get_session(self, session_id, **kwargs):
+                return {"session_id": session_id, "session_data": {}}
+
+        hook = make_title_hook(lambda: fake_model, db=FakeDb())
+        session = SimpleNamespace(session_id="s1", session_data=None)
+        run_output = SimpleNamespace(input=None, content="回复")
+        hook(run_output=run_output, session=session)
+        self.assertEqual(session.session_data["session_name"], "自动标题")
+
+    def test_hook_ignores_db_read_failure(self) -> None:
+        fake_model = SimpleNamespace(
+            response=lambda messages: SimpleNamespace(content="自动标题")
+        )
+
+        class BrokenDb:
+            def get_session(self, session_id, **kwargs):
+                raise RuntimeError("db down")
+
+        hook = make_title_hook(lambda: fake_model, db=BrokenDb())
+        session = SimpleNamespace(session_id="s1", session_data=None)
+        run_output = SimpleNamespace(input=None, content="回复")
+        hook(run_output=run_output, session=session)
+        self.assertEqual(session.session_data["session_name"], "自动标题")
+
 
 if __name__ == "__main__":
     unittest.main()
